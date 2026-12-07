@@ -86,7 +86,7 @@ const ORE = (() => {
   function cardGiorno(g) {
     const m = minuti(g), isOther = g.n === 'Other';
     return `<div class="box day" id="dc-${g.d}">
-      <div class="dayh"><b>${etichetta(g.d)}</b><span>Ore: <b id="h-${g.d}">${fmtOre(m) || '—'}</b></span>
+      <div class="dayh"><b>${etichetta(g.d)}</b><label class="dcal" title="Cambia la data">📅<input type="date" data-d="${g.d}" data-k="d" value="${g.d}"></label><span>Ore: <b id="h-${g.d}">${fmtOre(m) || '—'}</b></span>
         <a class="x" data-act="oredel" data-d="${g.d}" title="Togli il giorno">✕</a></div>
       <div class="tgrid">
         <label>Da<select data-d="${g.d}" data-k="a1">${opzioni(g.a1)}</select></label>
@@ -94,7 +94,7 @@ const ORE = (() => {
         <label>Da<select data-d="${g.d}" data-k="a2">${opzioni(g.a2)}</select></label>
         <label>A<select data-d="${g.d}" data-k="b2">${opzioni(g.b2)}</select></label>
       </div>
-      <button class="sec small" data-act="oretipo" data-d="${g.d}">⏱ Orario standard 8:00–12:30 · 13:30–17:30</button>
+      <button class="sec small" data-act="oretipo" data-d="${g.d}">⏱ Orario standard</button>
       <label>Notes<select data-d="${g.d}" data-k="n"><option value="">—</option>${NOTE.map(n => `<option${n === g.n ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
       <input type="text" data-d="${g.d}" data-k="x" id="x-${g.d}" placeholder="Scrivi la nota" autocomplete="off" value="${esc(g.x)}"${isOther ? '' : ' hidden'}>
     </div>`;
@@ -125,11 +125,7 @@ const ORE = (() => {
       <div class="row">${seg('safety', 'ok', 'OK', o.safety)}${seg('safety', 'notok', 'NOT OK', o.safety)}</div>` : ''}
     </div>
     ${o.giorni.map(cardGiorno).join('')}
-    ${ui.oadd ? `<div class="box"><small>Giorno da aggiungere</small>
-      <input type="date" id="newday" value="${addDay(o.giorni.length ? o.giorni[o.giorni.length - 1].d : iso(new Date()), 1)}">
-      <small>Di solito è il giorno dopo l'ultimo: puoi cambiarlo (anche un giorno tolto per sbaglio). I giorni restano in ordine di data.</small>
-      <div class="row"><button data-act="oredayok">Aggiungi</button><button class="sec" data-act="oredayno">Annulla</button></div></div>`
-      : '<button class="sec" data-act="oreday">+ Aggiungi giorno</button>'}
+<button class="sec" data-act="oreday">+ Aggiungi giorno</button>
     <div class="box">
       <small>Firma del cliente</small>
       ${firmata ? `<div class="sigprev"><img src="${await sigUrl(o.firma)}" alt="Firma"></div><small>Data firma: ${fmtData(o.dataFirma)}</small>` : '<small>Non ancora firmato.</small>'}
@@ -155,7 +151,9 @@ const ORE = (() => {
   });
   document.addEventListener('change', e => {
     const el = e.target;
-    if (ui.view !== 'ore' || !el.dataset.k || el.tagName !== 'SELECT') return;
+    if (ui.view !== 'ore' || !el.dataset.k) return;
+    if (el.tagName === 'INPUT' && el.dataset.k === 'd') { actions.oredata(el).then(() => render()); return; }
+    if (el.tagName !== 'SELECT') return;
     const d = el.dataset.d, k = el.dataset.k, v = el.value;
     upd(o => {
       const g = o.giorni.find(x => x.d === d); if (!g) return;
@@ -342,8 +340,8 @@ const ORE = (() => {
       if (t && t.rep) mostraPdf(await bGet(t.rep.key), t.rep.name);
       return false;
     },
-    ore(el) { ui.oid = el.dataset.id; ui.view = 'ore'; ui.oadd = false; },
-    async oreback() { ui.view = 'home'; ui.oadd = false; },
+    ore(el) { ui.oid = el.dataset.id; ui.view = 'ore'; },
+    async oreback() { ui.view = 'home'; },
     async oreset(el) {
       const k = el.dataset.k, v = el.dataset.v;
       if (k === 'tecnico' || k === 'layout') { pref.set(k, v); await upd(o => { o[k] = v; }); return; }
@@ -354,19 +352,25 @@ const ORE = (() => {
       await upd(o => { if (!o.extra.includes(n) && !Object.values(TECNICI).includes(n)) o.extra.push(n); });
     },
     async oretecdel(el) { const i = +el.dataset.i; await upd(o => { o.extra.splice(i, 1); }); },
-    oreday() { ui.oadd = true; },
-    oredayno() { ui.oadd = false; },
-    async oredayok() {
-      const d = ($('#newday') || {}).value;
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(d || '')) { ui.msg = 'Scegli una data.'; return; }
-      const t = await tGet(ui.oid);
-      if (t && t.ore && t.ore.giorni.some(x => x.d === d)) { ui.msg = `Il giorno ${fmtData(d)} c'è già.`; return; }
+    async oreday() {
       await upd(o => {
-        o.skip = o.skip.filter(s => s !== d);
-        o.giorni.push(nuovoGiorno(d, true));
+        const last = o.giorni.length ? o.giorni[o.giorni.length - 1].d : iso(new Date());
+        const d = addDay(last, 1);
+        o.skip = o.skip.filter(s => s !== d); o.giorni.push(nuovoGiorno(d, true));
+      });
+    },
+    // cambia la data di un giorno: se è prima dell'ultimo, i giorni si rimettono in ordine
+    async oredata(el) {
+      const d = el.dataset.d, n = el.value;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(n) || n === d) return;
+      const t = await tGet(ui.oid);
+      if (t && t.ore && t.ore.giorni.some(x => x.d === n)) { ui.msg = `Il giorno ${fmtData(n)} c'è già.`; return; }
+      await upd(o => {
+        const g = o.giorni.find(x => x.d === d); if (!g) return;
+        g.d = n;
+        o.skip = o.skip.filter(s => s !== n); if (!o.skip.includes(d)) o.skip.push(d);
         o.giorni.sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0);
       });
-      ui.oadd = false; ui.msg = `Giorno ${fmtData(d)} aggiunto.`;
     },
     async oretipo(el) {
       const d = el.dataset.d;
