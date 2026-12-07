@@ -52,7 +52,7 @@ async function render() {
   urls.forEach(URL.revokeObjectURL); urls = [];
   const msg = ui.msg ? `<div class="msg">${esc(ui.msg)}</div>` : '';
   ui.msg = '';
-  const h = ui.view === 'ore' ? await ORE.view() : ui.view === 'arch' ? await viewArch() : await viewHome();
+  const h = ui.view === 'ore' ? await ORE.view() : ui.view === 'arch' ? await viewArch() : ui.view === 'srv' ? await SRV.view() : await viewHome();
   $('#app').innerHTML = hero + msg + h;
 }
 
@@ -81,7 +81,8 @@ async function viewHome() {
   ${listC}
   ${installEvt ? '<button class="sec" data-act="install">📲 Installa l\'app</button>' : ''}
   ${guida}
-  <button class="sec" data-act="vaiarch" style="margin-top:18px">📦 Commesse archiviate (${arch.length})</button>`;
+  <button class="sec" data-act="srvopen" style="margin-top:18px">💻 Server personale: ${esc(await SRV.label())}</button>
+  <button class="sec" data-act="vaiarch">📦 Commesse archiviate (${arch.length})</button>`;
 }
 
 async function viewArch() {
@@ -94,6 +95,7 @@ async function viewArch() {
 // ---------- azioni ----------
 const actions = {
   ...ORE.actions,
+  ...SRV.actions,
   async nuovo() {
     const nome = clean($('#nome').value);
     if (!nome) { ui.msg = 'Scrivi il nome della commessa.'; return; }
@@ -130,5 +132,7 @@ document.addEventListener('click', async ev => {
 (async () => {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  if (SRV.fromHash()) ui.msg = 'Server collegato.';
   await render();
+  SRV.sync();
 })();

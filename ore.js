@@ -320,7 +320,8 @@ const ORE = (() => {
     const dd = (t.ore.dataFirma || iso(new Date())).split('-').reverse().join('-');
     const nome = (clean(t.name) || 'commessa') + '_' + dd + '.pdf', key = `${id}/ore.pdf`;
     await bPut(key, blob);
-    await mutate(id, x => { x.rep = { key, name: nome }; });
+    await mutate(id, x => { x.rep = { key, name: nome, sv: false }; });
+    srvKick();
     mostraPdf(blob, nome);
   }
 
