@@ -1,4 +1,4 @@
-const V = 'nova-commesse-v1';
+const V = 'nova-commesse-v2';
 const FILES = ['./', './index.html', './app.js', './ore.js', './pdf-lib.min.js', './modello_fosber.pdf', './modello_nova.pdf', './firma_lore.png',
   './manifest.webmanifest', './sfondo.jpg', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png'];
 self.addEventListener('install', e => {

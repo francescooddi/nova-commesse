@@ -126,6 +126,7 @@ const ORE = (() => {
       <button data-act="orefirma">✍️ ${firmata ? 'Rifai la firma del cliente' : 'Firma del cliente'}</button>
     </div>
     <button class="sec" data-act="orepdf">📄 ${firmata ? 'Crea di nuovo il PDF' : 'Crea PDF (senza firma cliente)'}</button>
+    ${t.chiusa ? '<button class="sec" data-act="riapri">↩️ Riapri la commessa</button>' : '<button data-act="chiudi">✅ Chiudi la commessa</button>'}
     <button class="sec" data-act="oreback" style="margin-top:14px">← Tutte le commesse</button>`;
   }
   async function sigUrl(key) { const b = await bGet(key); return b ? thumb(b) : ''; }
@@ -316,7 +317,8 @@ const ORE = (() => {
     const t = await tGet(id);
     if (!window.PDFLib) throw new Error('Libreria PDF non caricata: riapri l\'app con la rete attiva una volta.');
     const blob = await buildPdf(t);
-    const nome = [clean(t.name) || 'commessa', clean(t.ore.contatto), 'ore'].filter(Boolean).join('_') + '.pdf', key = `${id}/ore.pdf`;
+    const dd = (t.ore.dataFirma || iso(new Date())).split('-').reverse().join('-');
+    const nome = (clean(t.name) || 'commessa') + '_' + dd + '.pdf', key = `${id}/ore.pdf`;
     await bPut(key, blob);
     await mutate(id, x => { x.rep = { key, name: nome }; });
     mostraPdf(blob, nome);

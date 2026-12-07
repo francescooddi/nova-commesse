@@ -52,19 +52,24 @@ async function render() {
   urls.forEach(URL.revokeObjectURL); urls = [];
   const msg = ui.msg ? `<div class="msg">${esc(ui.msg)}</div>` : '';
   ui.msg = '';
-  const h = ui.view === 'ore' ? await ORE.view() : await viewHome();
+  const h = ui.view === 'ore' ? await ORE.view() : ui.view === 'arch' ? await viewArch() : await viewHome();
   $('#app').innerHTML = hero + msg + h;
 }
 
 const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const standalone = () => window.navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
 
+const rigaC = (t, chk) => {
+  const n = t.ore ? t.ore.giorni.length : 0, tec = t.ore && t.ore.tecnico === 'lorenzo' ? 'Lorenzo' : 'Francesco';
+  return `<div class="rowf">${chk ? `<label class="spunta" title="Archivia"><input type="checkbox" data-act="archivia" data-id="${t.id}" ${t.arch ? 'checked' : ''}></label>` : ''}<a class="fld" data-act="ore" data-id="${t.id}">${t.chiusa ? '✅' : '⏱'} ${esc(t.name)} <small>· dal ${new Date(t.created).toLocaleDateString('it-IT')}${n ? ' · ' + n + ' giorni' : ''} · ${tec}${t.ore && t.ore.firma ? ' · firmato' : ''}</small></a><a class="trash" data-act="del" data-id="${t.id}" title="Elimina">🗑</a></div>`;
+};
+const byMod = (a, b) => (b.mod || b.created) - (a.mod || a.created);
+
 async function viewHome() {
-  const all = (await tAll()).sort((a, b) => (b.mod || b.created) - (a.mod || a.created));
-  const list = all.length ? `<div class="box"><small>Commesse aperte — tocca per lavorarci</small>${all.map(t => {
-    const n = t.ore ? t.ore.giorni.length : 0, tec = t.ore && t.ore.tecnico === 'lorenzo' ? 'Lorenzo' : 'Francesco';
-    return `<div class="rowf"><a class="fld" data-act="ore" data-id="${t.id}">⏱ ${esc(t.name)} <small>· dal ${new Date(t.created).toLocaleDateString('it-IT')}${n ? ' · ' + n + ' giorni' : ''} · ${tec}${t.ore && t.ore.firma ? ' · firmato' : ''}</small></a><a class="trash" data-act="del" data-id="${t.id}" title="Elimina">🗑</a></div>`;
-  }).join('')}</div>` : '<div class="box"><small>Nessuna commessa. Creane una qui sotto.</small></div>';
+  const all = (await tAll()).sort(byMod);
+  const aperte = all.filter(t => !t.chiusa), chiuse = all.filter(t => t.chiusa && !t.arch), arch = all.filter(t => t.chiusa && t.arch);
+  const list = aperte.length ? `<div class="box"><small>Commesse aperte — tocca per lavorarci</small>${aperte.map(t => rigaC(t, false)).join('')}</div>` : '<div class="box"><small>Nessuna commessa aperta. Creane una qui sotto.</small></div>';
+  const listC = chiuse.length ? `<h1 style="margin-top:18px">Commesse chiuse</h1><div class="box"><small>Spunta per spostare la commessa tra le archiviate</small>${chiuse.map(t => rigaC(t, true)).join('')}</div>` : '';
   const guida = isIOS && !standalone()
     ? `<div class="box guida"><b>Installa su iPhone</b><br>Apri questa pagina con <b>Safari</b>, tocca il tasto Condividi (il quadrato con la freccia), poi <b>Aggiungi alla schermata Home</b>.</div>` : '';
   return `<h1>Commesse</h1>
@@ -73,8 +78,17 @@ async function viewHome() {
   <input type="text" id="nome" placeholder="Customer (nome della commessa)" autocapitalize="words" autocomplete="off">
   <label>Primo giorno<input type="date" id="inizio" value="${dIso(new Date())}" max="${dIso(new Date())}"></label>
   <button data-act="nuovo">Crea commessa</button>
+  ${listC}
   ${installEvt ? '<button class="sec" data-act="install">📲 Installa l\'app</button>' : ''}
-  ${guida}`;
+  ${guida}
+  <button class="sec" data-act="vaiarch" style="margin-top:18px">📦 Commesse archiviate (${arch.length})</button>`;
+}
+
+async function viewArch() {
+  const arch = (await tAll()).filter(t => t.chiusa && t.arch).sort(byMod);
+  return `<h1>Commesse archiviate</h1>
+  <div class="box">${arch.length ? '<small>Togli la spunta per riportare la commessa tra le chiuse</small>' + arch.map(t => rigaC(t, true)).join('') : '<small>Nessuna commessa archiviata.</small>'}</div>
+  <button class="sec" data-act="oreback">← Tutte le commesse</button>`;
 }
 
 // ---------- azioni ----------
@@ -95,6 +109,10 @@ const actions = {
     if (t.ore && t.ore.firma) await bDel(t.ore.firma);
     await tDel(t.id); ui.view = 'home';
   },
+  async archivia(el) { const v = el.checked; await mutate(el.dataset.id, t => { t.arch = v; t.mod = Date.now(); }); },
+  vaiarch() { ui.view = 'arch'; },
+  async chiudi() { await mutate(ui.oid, t => { t.chiusa = true; t.arch = false; t.mod = Date.now(); }); ui.view = 'home'; ui.msg = 'Commessa chiusa.'; },
+  async riapri() { await mutate(ui.oid, t => { t.chiusa = false; t.arch = false; t.mod = Date.now(); }); ui.msg = 'Commessa riaperta.'; },
   install() { if (installEvt) { installEvt.prompt(); installEvt = null; } return false; }
 };
 
