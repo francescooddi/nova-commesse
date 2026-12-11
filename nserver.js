@@ -1,5 +1,5 @@
 'use strict';
-/* Collegamento al server personale Nova (il laptop Linux, raggiunto con Tailscale).
+/* Collegamento al server personale Nova (Worker Cloudflare nova-gateway).
    - Salva indirizzo e chiave nel telefono (localStorage), si imposta aprendo un link con #srv=...&key=...
    - Invia in coda i PDF (e i collage) nella cartella giusta del server; se non c'è rete restano nel telefono e partono dopo.
    Usa le funzioni dell'app che lo include: tAll, mutate, bGet, clean, ui, $, esc, render. */
@@ -29,7 +29,7 @@ const SRV = (() => {
       }
       return r;
     } catch (e) {
-      if (e.name === 'AbortError' || /Failed to fetch|Load failed|NetworkError/i.test(e.message)) throw new Error('Server non raggiungibile (Tailscale attivo?)');
+      if (e.name === 'AbortError' || /Failed to fetch|Load failed|NetworkError/i.test(e.message)) throw new Error('Server non raggiungibile: controlla la connessione');
       throw e;
     } finally { clearTimeout(to); }
   }
@@ -89,7 +89,7 @@ const SRV = (() => {
       <button data-act="srvsave">Salva e prova</button>
       ${on() ? '<button class="sec" data-act="srvsync">Invia adesso</button><button class="sec" data-act="srvoff">Scollega</button>' : ''}
     </div>
-    <small>Serve l'app Tailscale accesa sul telefono. Senza collegamento i file restano nel telefono e partono appena torna.</small>
+    <small>Serve la connessione a internet. Senza collegamento i file restano nel telefono e partono appena torna.</small>
     <button class="sec" data-act="srvback" style="margin-top:14px">← Indietro</button>`;
   }
   const actions = {
